@@ -788,9 +788,16 @@ static s32 memx_pcie_probe(struct pci_dev *pDev, const struct pci_device_id *id)
 	memx_dev->mpu_data.dma_pages = dma_alloc_pages(&pDev->dev, dma_cohernet_buffer_size,
 													(dma_addr_t *)&memx_dev->mpu_data.hw_info.fw.rx_dma_coherent_buffer_base,
 													DMA_BIDIRECTIONAL, GFP_KERNEL);
+	if (memx_dev->mpu_data.dma_pages == NULL) {
+		pr_err("memryx: failed to allocate pages for ofmap egress dcore dma buffer\n");
+		ret = -ENOMEM;
+		goto err_dma_init;
+	}
 	memx_dev->mpu_data.rx_dma_coherent_buffer_virtual_base = page_address(memx_dev->mpu_data.dma_pages);
 	if ((memx_dev->mpu_data.hw_info.fw.rx_dma_coherent_buffer_base == 0) || (memx_dev->mpu_data.rx_dma_coherent_buffer_virtual_base == NULL)) {
 		pr_err("memryx: failed to allocate pages for ofmap egress dcore dma buffer, pa(%#llx) va(%#lx)\n", memx_dev->mpu_data.hw_info.fw.rx_dma_coherent_buffer_base, (uintptr_t)memx_dev->mpu_data.rx_dma_coherent_buffer_virtual_base);
+		dma_free_pages(&pDev->dev, dma_cohernet_buffer_size, memx_dev->mpu_data.dma_pages,
+				memx_dev->mpu_data.hw_info.fw.rx_dma_coherent_buffer_base, DMA_BIDIRECTIONAL);
 		ret = -ENOMEM;
 		goto err_dma_init;
 	}
@@ -806,10 +813,18 @@ static s32 memx_pcie_probe(struct pci_dev *pDev, const struct pci_device_id *id)
 		memx_dev->mpu_data.dma_pages = dma_alloc_pages(&pDev->dev, dma_cohernet_buffer_size,
 														(dma_addr_t *)&memx_dev->mpu_data.hw_info.fw.rx_dma_coherent_buffer_base,
 														DMA_BIDIRECTIONAL, GFP_KERNEL);
+		if (memx_dev->mpu_data.dma_pages == NULL) {
+			pr_err("memryx: failed to allocate aligned pages for ofmap egress dcore dma buffer, size(%u)\n",
+					dma_cohernet_buffer_size);
+			ret = -ENOMEM;
+			goto err_dma_init;
+		}
 		memx_dev->mpu_data.rx_dma_coherent_buffer_virtual_base = page_address(memx_dev->mpu_data.dma_pages);
 		if ((memx_dev->mpu_data.hw_info.fw.rx_dma_coherent_buffer_base == 0) || (memx_dev->mpu_data.rx_dma_coherent_buffer_virtual_base == NULL)) {
 			pr_err("memryx: failed to allocate pages for ofmap egress dcore dma buffer, pa(%#llx) va(%#lx) required size(%u)\n",
 					memx_dev->mpu_data.hw_info.fw.rx_dma_coherent_buffer_base, (uintptr_t)memx_dev->mpu_data.rx_dma_coherent_buffer_virtual_base, dma_cohernet_buffer_size);
+			dma_free_pages(&pDev->dev, dma_cohernet_buffer_size, memx_dev->mpu_data.dma_pages,
+					memx_dev->mpu_data.hw_info.fw.rx_dma_coherent_buffer_base, DMA_BIDIRECTIONAL);
 			ret = -ENOMEM;
 			goto err_dma_init;
 		}
