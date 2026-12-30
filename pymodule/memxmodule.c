@@ -1301,10 +1301,12 @@ static PyObject* _wrap_memx_stream_ofmap(PyObject* self, PyObject* args, PyObjec
             // recv
             Py_INCREF(ofmap);
             Py_BEGIN_ALLOW_THREADS
-            status = memx_stream_ofmap(model_id, flow_id, formatted_data, 0);
+            status = memx_stream_ofmap(model_id, flow_id, formatted_data, timeout);
 
-            // BF unconvert
-            unconvert_bf16(formatted_data, (void*)PyArray_DATA(ofmap), tensor_size);
+            // Only publish an output after a successful receive.
+            if (memx_status_no_error(status)) {
+                unconvert_bf16(formatted_data, (void*)PyArray_DATA(ofmap), tensor_size);
+            }
 
             // free
             free(formatted_data);
